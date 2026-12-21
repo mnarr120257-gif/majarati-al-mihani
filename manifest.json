@@ -1,0 +1,11 @@
+{
+  "name": "مجرتي المهني | MAJARATI AL-MIHANI",
+  "short_name": "مجرتي المهني",
+  "description": "منصة تعليمية متكاملة لطلاب السادس المهني",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#070913",
+  "theme_color": "#070913",
+  "dir": "rtl",
+  "lang": "ar"
+}
