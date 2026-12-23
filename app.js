@@ -118,8 +118,10 @@ async function loadProfileFromSupabase(user) {
 }
 
 function enterDemoMode() {
-  currentUser = { id: 'demo-user' };
-  localDB.role = 'owner'; // لتجربة التبديل بين وضع الطالب والمطور محلياً
+  currentUser = { id: 'demo-user', email: 'demo@student.local' };
+  localDB.role = 'student';
+  localDB.devView = false;
+  if (!localDB.stars) localDB.stars = 50;
   enterApp();
 }
 
@@ -166,12 +168,13 @@ function changeDepartment(dept) {
 function switchTab(tab, btn) {
   document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
   document.getElementById('tab-' + tab).classList.remove('hidden');
+  if (tab === 'world') init3DWorld();
   document.querySelectorAll('.bottom-nav button').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
 }
 
 function renderAll() {
-  document.getElementById('starsBadge').textContent = `★ ${localDB.stars}`;
+  document.getElementById('starsBadge').textContent = localDB.role === 'owner' ? '★ ∞' : `★ ${localDB.stars}`;
   document.getElementById('currentDeptBadge').textContent = localDB.dept;
   document.getElementById('headerSub').textContent = `مرحباً ${localDB.name}`;
   document.getElementById('modeToggleBtn').textContent = localDB.devView ? 'وضع الطالب' : 'وضع المطور';
@@ -237,6 +240,10 @@ function renderAll() {
 }
 
 function recordStars(delta, reason) {
+  if (localDB.role === 'owner') {
+    localDB.ledger.unshift({ delta: 0, reason: reason + ' (حساب المطور — رصيد غير محدود)', time: new Date().toLocaleTimeString('ar-IQ') });
+    persistLocal(); renderAll(); return;
+  }
   localDB.stars = Math.max(0, localDB.stars + delta);
   localDB.ledger.unshift({ delta, reason, time: new Date().toLocaleTimeString('ar-IQ') });
   persistLocal();
@@ -401,3 +408,92 @@ function devGrantStars() {
   localDB.auditLogs.unshift({ action: `تعديل نجوم إداري (${delta})`, time: new Date().toLocaleTimeString('ar-IQ') });
   recordStars(delta, 'تعديل إداري من لوحة المطور');
 }
+
+
+let studySessionInt = null;
+let studySessionRemaining = 3600;
+function updateSessionClock() {
+  const m=String(Math.floor(studySessionRemaining/60)).padStart(2,'0');
+  const s=String(studySessionRemaining%60).padStart(2,'0');
+  const el=document.getElementById('sessionTimer'); if(el) el.textContent=`${m}:${s}`;
+}
+function startStudySession() {
+  clearInterval(studySessionInt);
+  studySessionRemaining=Number(document.getElementById('sessionDuration')?.value||60)*60;
+  updateSessionClock();
+  studySessionInt=setInterval(()=>{
+    studySessionRemaining=Math.max(0,studySessionRemaining-1); updateSessionClock();
+    if(studySessionRemaining===0){clearInterval(studySessionInt);recordStars(15,'إكمال جلسة دراسة');alert('أحسنت! أكملت جلسة الدراسة.');}
+  },1000);
+}
+function earlyBreak() {
+  clearInterval(studySessionInt);
+  alert('بدأت الاستراحة المبكرة. اضغط بدء الجلسة عند العودة.');
+}
+function cancelStudySession() {
+  clearInterval(studySessionInt);
+  if(localDB.role!=='owner' && localDB.stars<2){alert('رصيدك لا يكفي لإلغاء الجلسة.');return;}
+  recordStars(-2,'إلغاء جلسة الدراسة'); studySessionRemaining=Number(document.getElementById('sessionDuration')?.value||60)*60; updateSessionClock();
+}
+function showMiniTimer() {
+  const text=document.getElementById('sessionTimer')?.textContent||'00:00';
+  const w=window.open('','majTimer','width=220,height=120');
+  if(w){w.document.write('<meta charset="utf-8"><title>مؤقت مجرتي</title><body style="background:#070913;color:#f5c451;font: bold 28px system-ui;text-align:center;padding:20px">مجرتي<br>'+text+'</body>');}
+  else alert('المتصفح منع النافذة. اسمح بالنوافذ المنبثقة لهذا الموقع.');
+}
+function showActiveStudents(){alert('قائمة الطلاب المباشرة تظهر بعد ربط Supabase Realtime وتسجيل حضور المستخدمين.');}
+function selectProvince(name,count){document.getElementById('provinceInfo').textContent=`${name}: ${count} طالب (بيانات توضيحية)`;document.getElementById('provinceSelect').value=name;}
+function joinProvince(){
+  const name=document.getElementById('provinceSelect').value;
+  const done=localStorage.getItem('maj_province_reward');
+  if(!done && localDB.role!=='owner') recordStars(50,'مكافأة اختيار المحافظة');
+  localStorage.setItem('maj_province_reward','1');
+  document.getElementById('provinceInfo').textContent=`أنت ضوء من ${name} ✦ المواقع داخل المحافظة عشوائية لحماية الخصوصية. تغيير المحافظة لاحقاً: 5,000 نجمة.`;
+}
+function setScreenOrientation(mode){
+  if(screen.orientation?.lock && mode!=='any') screen.orientation.lock(mode).catch(()=>alert('تثبيت الاتجاه غير مدعوم في هذا المتصفح.'));
+  else if(mode==='any' && screen.orientation?.unlock) screen.orientation.unlock();
+}
+function applyFocusTheme(){
+  const theme=document.getElementById('focusTheme').value;
+  const costs={free:0,gold:100,ocean:150,custom:1000};
+  const cost=costs[theme]||0;
+  if(localDB.role!=='owner' && localDB.stars<cost){alert('نجومك لا تكفي لهذا القالب.');return;}
+  if(cost)recordStars(-cost,'شراء قالب تركيز');
+  document.getElementById('focusTimerDisplay').style.textShadow='0 0 24px rgba(245,196,81,.8)';
+}
+function scaleFocusTimer(v){const el=document.getElementById('focusTimerDisplay');if(el)el.style.transform=`scale(${v})`;}
+function toggleFocusFullscreen(){const el=document.querySelector('#tab-focus .inner-card');if(!document.fullscreenElement)el?.requestFullscreen?.();else document.exitFullscreen?.();}
+function playTimerSound(){
+  const sound=document.getElementById('timerSound').value;
+  if(sound==='none'){alert('لم يتم اختيار صوت.');return;}
+  alert('مكتبة الصوت تحتاج إضافة ملفات التلاوات والطبيعة إلى المشروع؛ لم أضع ملفات صوتية غير متوفرة.');
+}
+function devGiftStars(){
+  if(localDB.role!=='owner')return;
+  const email=document.getElementById('giftStudentEmail').value.trim();
+  const amount=Math.floor(Number(document.getElementById('giftStarsAmount').value));
+  if(!email || !email.includes('@') || amount<1){alert('أدخل بريد الطالب وعدد نجوم صحيحاً.');return;}
+  localDB.auditLogs.unshift({action:`طلب إهداء ${amount} نجمة إلى ${email} — بانتظار ربط قاعدة البيانات`,time:new Date().toLocaleTimeString('ar-IQ')});
+  persistLocal();renderAll();
+  alert('سُجل طلب الإهداء محلياً فقط. الإهداء الفعلي يتطلب ربط Supabase.');
+}
+function init3DWorld(){
+  const canvas=document.getElementById('world3dCanvas');
+  if(!canvas || canvas.dataset.ready === '1')return;
+  if(!window.THREE){canvas.parentElement.classList.add('world3d-fallback');return;}
+  canvas.dataset.ready='1';
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x090d20);
+  const camera=new THREE.PerspectiveCamera(45,canvas.clientWidth/260,0.1,100);camera.position.set(0,2.2,7);
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(canvas.clientWidth,260);
+  scene.add(new THREE.AmbientLight(0xffffff,1.4));
+  const light=new THREE.PointLight(0xffd477,2,30);light.position.set(3,4,5);scene.add(light);
+  const planet=new THREE.Mesh(new THREE.SphereGeometry(1.35,48,48),new THREE.MeshStandardMaterial({color:0x284c80,roughness:.75,metalness:.15}));planet.position.x=-1.8;scene.add(planet);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(1.8,.045,8,100),new THREE.MeshStandardMaterial({color:0xf5c451,metalness:.7}));ring.rotation.x=1.15;ring.position.x=-1.8;scene.add(ring);
+  const ground=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.3,.18,32),new THREE.MeshStandardMaterial({color:0x285b36}));ground.position.set(1.35,-.95,0);scene.add(ground);
+  for(let i=0;i<9;i++){const tree=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.035,.05,.3,8),new THREE.MeshStandardMaterial({color:0x8a5a32}));trunk.position.y=.15;tree.add(trunk);const top=new THREE.Mesh(new THREE.ConeGeometry(.16,.45,8),new THREE.MeshStandardMaterial({color:0x38a66b}));top.position.y=.48;tree.add(top);tree.position.set(1.35+Math.cos(i*.7)*.85,-.78,Math.sin(i*.7)*.75);scene.add(tree);}
+  const house=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(.85,.65,.75),new THREE.MeshStandardMaterial({color:0xd8b36a}));body.position.y=-.1;house.add(body);const roof=new THREE.Mesh(new THREE.ConeGeometry(.65,.5,4),new THREE.MeshStandardMaterial({color:0x8f4b3e}));roof.rotation.y=Math.PI/4;roof.position.y=.48;house.add(roof);house.position.set(2.9,-.4,0);scene.add(house);
+  let dragging=false,lastX=0;canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;});window.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointermove',e=>{if(dragging){scene.rotation.y+=(e.clientX-lastX)*.008;lastX=e.clientX;}});
+  function animate(){requestAnimationFrame(animate);planet.rotation.y+=.003;ring.rotation.z+=.002;renderer.render(scene,camera);}animate();
+}
+window.addEventListener('load',()=>{updateSessionClock();});

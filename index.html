@@ -150,6 +150,46 @@
           </div>
         </div>
 
+        <div class="inner-card study-session-panel" style="margin-top:12px;">
+          <div class="section-head"><h3>جلسة الدراسة والمجتمع النشط</h3><span class="pill" id="activeStudentsCount">المجتمع النشط</span></div>
+          <p class="muted">تقسيم الجلسة: 25 دقيقة دراسة + 5 دقائق استراحة</p>
+          <div class="grid-2">
+            <div><label>المادة المختارة</label><select id="sessionSubject"><option>اللغة العربية</option><option>الطبيعيات</option><option>الرياضيات</option><option>التربية الإسلامية</option><option>اللغة الإنكليزية</option></select></div>
+            <div><label>مدة الجلسة</label><select id="sessionDuration"><option value="60">ساعة كاملة</option><option value="30">30 دقيقة</option><option value="25">25 دقيقة</option></select></div>
+          </div>
+          <div class="timer-display" id="sessionTimer">60:00</div>
+          <div class="grid-3">
+            <button class="primary" onclick="startStudySession()">بدء الجلسة</button>
+            <button onclick="earlyBreak()">استراحة مبكرة</button>
+            <button class="ghost" onclick="cancelStudySession()">إلغاء السشن وخصم نجمتين</button>
+          </div>
+          <p class="muted" style="margin-bottom:0">المؤقت العائم يحتاج إذن الإشعارات/نافذة عائمة من المتصفح والجهاز.</p>
+          <button class="ghost" onclick="showMiniTimer()">إظهار مؤقت صغير فوق التطبيقات</button>
+          <h4>يدرسون الآن</h4>
+          <div id="activeStudentsList" class="cards-grid"><div class="subject-tile">تظهر حالة الطلاب عند ربط قاعدة البيانات المباشرة.</div></div>
+          <button class="ghost" onclick="showActiveStudents()">عرض جميع الطلاب</button>
+        </div>
+
+        <div class="inner-card" style="margin-top:12px;">
+          <div class="section-head"><h3>وضع التركيز الكامل</h3><span class="muted">خطوة هادئة.. نحو حلمك</span></div>
+          <label>اتجاه الشاشة</label>
+          <select id="screenOrientation" onchange="setScreenOrientation(this.value)">
+            <option value="any">دوران تلقائي</option><option value="landscape">تثبيت أفقي</option><option value="portrait">تثبيت عمودي</option>
+          </select>
+          <label style="margin-top:8px">اختر عالمك</label>
+          <select id="focusWorld"><option value="still">صور ثابتة</option><option value="motion">متحركة (فيديو)</option><option value="digital">رقمية (أشكال الساعة)</option></select>
+          <label style="margin-top:8px">قالب التركيز</label>
+          <select id="focusTheme"><option value="free">القالب الهادئ — مجاني</option><option value="gold">السديم الذهبي — 100 نجمة</option><option value="ocean">المحيط العميق — 150 نجمة</option><option value="custom">قالب خاص — 1,000 نجمة</option></select>
+          <div class="grid-2">
+            <button onclick="applyFocusTheme()">تطبيق القالب</button>
+            <button onclick="toggleFocusFullscreen()">ملء الشاشة</button>
+          </div>
+          <label style="margin-top:8px">حجم المؤقت</label><input id="focusScale" type="range" min="0.8" max="1.5" step="0.1" value="1" oninput="scaleFocusTimer(this.value)">
+          <label>صوت التايمر</label>
+          <select id="timerSound"><option value="none">بدون صوت</option><option value="nature">أصوات الطبيعة</option><option value="quran">تلاوة قرآنية (ملف يضاف لاحقاً)</option><option value="wave">موجات تركيز</option></select>
+          <button class="ghost" onclick="playTimerSound()">تشغيل الصوت المختار</button>
+        </div>
+
         <h3 class="sub-title">الجدول الدراسي والتنبيهات</h3>
         <div class="grid-3">
           <input id="schedSubject" placeholder="اسم المادة أو الامتحان" />
@@ -166,6 +206,10 @@
           <span class="muted">طوّر كوكبك ومزرعتك وبيتك بالنجوم</span>
         </div>
 
+        <div class="world3d-wrap">
+          <canvas id="world3dCanvas" aria-label="العالم ثلاثي الأبعاد"></canvas>
+          <div class="world3d-caption">عالمك الخاص — كوكب ومزرعة وبيت</div>
+        </div>
         <div class="grid-3">
           <div class="world-card">
             <div class="world-icon">🪐</div>
@@ -197,6 +241,22 @@
       <section id="tab-social" class="card hidden">
         <h2>لوحة المتصدرين وسجل النجوم</h2>
         <div id="leaderboardList"></div>
+        <div class="inner-card" style="margin-top:12px;">
+          <div class="section-head"><h3>منو جاي يدرس؟</h3><span class="pill">العراق يضيء بدراستك</span></div>
+          <p class="muted">الأعداد التالية نموذج توضيحي، ولا تمثل حضوراً مباشراً قبل ربط Supabase Realtime.</p>
+          <div class="map-visual" role="img" aria-label="خريطة تفاعلية توضيحية للعراق">
+            <div class="map-glow"></div><div class="map-label">العراق</div>
+            <button class="province p-baghdad" onclick="selectProvince('بغداد',753)">بغداد</button>
+            <button class="province p-basra" onclick="selectProvince('البصرة',221)">البصرة</button>
+            <button class="province p-najaf" onclick="selectProvince('النجف',164)">النجف</button>
+            <button class="province p-karbala" onclick="selectProvince('كربلاء',144)">كربلاء</button>
+          </div>
+          <div id="provinceInfo" class="stat-box">اختر محافظتك ليظهر ضوؤك.</div>
+          <select id="provinceSelect">
+            <option>بغداد</option><option>البصرة</option><option>النجف</option><option>كربلاء</option><option>نينوى</option><option>أربيل</option><option>السليمانية</option><option>دهوك</option><option>الأنبار</option><option>بابل</option><option>ذي قار</option><option>ميسان</option><option>واسط</option><option>القادسية</option><option>المثنى</option><option>ديالى</option><option>كركوك</option><option>صلاح الدين</option>
+          </select>
+          <button class="primary" style="margin-top:8px" onclick="joinProvince()">اختر محافظتك ليظهر ضوؤك</button>
+        </div>
 
         <h3 class="sub-title">سجل حركات النجوم</h3>
         <div id="starLedgerList"></div>
@@ -244,6 +304,11 @@
               <button class="primary" onclick="devGrantStars()">تحديث الرصيد وتسجيل العملية</button>
             </div>
             <div id="auditLogsList" style="margin-top:10px;"></div>
+            <h4>إهداء نجوم لطالب</h4>
+            <input id="giftStudentEmail" type="email" placeholder="بريد الطالب المسجل" dir="ltr">
+            <input id="giftStarsAmount" type="number" min="1" value="50" placeholder="عدد النجوم">
+            <button class="primary" onclick="devGiftStars()">إهداء النجوم</button>
+            <p class="muted">الإهداء الفعلي لحساب طالب يتطلب ربط قاعدة البيانات وتفعيل إجراء الخادم الآمن.</p>
           </div>
         </div>
       </section>
@@ -260,6 +325,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
